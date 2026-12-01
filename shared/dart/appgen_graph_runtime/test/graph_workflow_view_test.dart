@@ -77,6 +77,103 @@ void main() {
     expect(submitted.single, isEmpty);
   });
 
+  group('choix unique sans bouton (2026-11-27)', () {
+    GraphRuntimePayload choixPayload({bool confirm = false, String? deja}) =>
+        GraphRuntimePayload(
+          graphId: 'g',
+          isFinished: false,
+          state: GraphRuntimeState(
+            graphId: 'g',
+            currentNodeId: 'q_tissu',
+            answers: <String, dynamic>{if (deja != null) 'tissu': deja},
+            history: <String>['q_avant'],
+            isFinished: false,
+            lastTransitionReason: null,
+          ),
+          currentNode: <String, dynamic>{
+            'id': 'q_tissu',
+            'type': 'question',
+            'prompt': 'Quel tissu ?',
+            'input_key': 'tissu',
+            'input_type': 'choice',
+            if (confirm) 'confirm': true,
+            'choices': [
+              {'value': 'coton', 'label': 'Coton'},
+              {'value': 'laine', 'label': 'Laine'},
+            ],
+            'next': 'end',
+          },
+        );
+
+    Future<List<dynamic>> monter(
+        WidgetTester tester, GraphRuntimePayload p) async {
+      final submitted = <dynamic>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: GraphWorkflowView(
+              payload: p,
+              graphTitle: 'Test',
+              graphDescription: '',
+              projectId: 'p',
+              backendUrl: '',
+              progress: 0,
+              loading: false,
+              onAnswer: (value) async => submitted.add(value),
+              onBack: () async {},
+              onRestart: () async {},
+              labelById: (id) => id,
+            ),
+          ),
+        ),
+      );
+      return submitted;
+    }
+
+    testWidgets('toucher une option répond, après un court surlignage',
+        (tester) async {
+      final submitted = await monter(tester, choixPayload());
+      expect(find.text('Valider la réponse'), findsNothing);
+      expect(find.text('Retour étape'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Laine'));
+      await tester.tap(find.text('Laine'));
+      await tester.pump();
+      // Surlignée, pas encore envoyée.
+      final puce =
+          tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Laine'));
+      expect(puce.selected, isTrue);
+      expect(submitted, isEmpty);
+
+      // Un second toucher pendant le délai ne répond pas deux fois.
+      await tester.tap(find.text('Coton'));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(submitted, ['laine']);
+    });
+
+    testWidgets("retoucher la réponse déjà donnée répond aussi",
+        (tester) async {
+      final submitted = await monter(tester, choixPayload(deja: 'coton'));
+      await tester.ensureVisible(find.text('Coton'));
+      await tester.tap(find.text('Coton'));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(submitted, ['coton']);
+    });
+
+    testWidgets('confirm: true garde le bouton', (tester) async {
+      final submitted = await monter(tester, choixPayload(confirm: true));
+      await tester.ensureVisible(find.text('Laine'));
+      await tester.tap(find.text('Laine'));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(submitted, isEmpty);
+      final bouton = find.text('Valider la réponse');
+      await tester.ensureVisible(bouton);
+      await tester.tap(bouton);
+      await tester.pump();
+      expect(submitted, ['laine']);
+    });
+  });
+
   group('question Nombre', () {
     GraphRuntimePayload numberPayload() => GraphRuntimePayload(
           graphId: 'g',
@@ -214,7 +311,8 @@ void main() {
 
     testWidgets('vide accepté si optional, avec une aide', (tester) async {
       expect(await valider(tester, optional: true), ['']);
-      expect(find.text('Facultatif : laisse vide pour passer.'), findsOneWidget);
+      expect(
+          find.text('Facultatif : laisse vide pour passer.'), findsOneWidget);
     });
   });
 }

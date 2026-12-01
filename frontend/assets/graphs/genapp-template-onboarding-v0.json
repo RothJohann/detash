@@ -136,7 +136,8 @@
         "Teste chaque produit sur une zone cachée avant de l'appliquer sur la tache.",
         "N'utilise jamais d'eau de Javel."
       ],
-      "next": "q_couleur"
+      "next": "q_couleur",
+      "lecture": true
     },
     {
       "id": "q_couleur",
@@ -543,7 +544,8 @@
         "Ne verse pas de vin blanc dessus : c'est une fausse bonne idée.",
         "Ne mets pas le vêtement en machine avant d'avoir traité la tache."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "g_cafe",
@@ -556,7 +558,8 @@
         "Ne frotte pas : tu étalerais la tache.",
         "Pas de sèche-linge ni de fer tant que la tache est visible."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "g_gras",
@@ -569,7 +572,8 @@
         "Ne repasse pas : la chaleur fixe le gras.",
         "Ne lave pas en machine sans avoir traité la tache."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "g_poudre",
@@ -582,7 +586,8 @@
         "Ne souffle pas en appuyant avec les doigts : tu étalerais la poudre.",
         "Pas d'eau chaude."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "g_sang",
@@ -595,7 +600,8 @@
         "Pas d'eau de Javel : elle abîme les fibres et peut faire jaunir la tache.",
         "Pas de sèche-linge ni de fer tant que la tache est visible."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "g_encre",
@@ -608,7 +614,8 @@
         "Ne mets pas le vêtement en machine : l'encre se répandrait sur tout le tissu.",
         "Pas de laque pour cheveux : les laques actuelles collent plus qu'elles ne détachent."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "g_herbe",
@@ -621,7 +628,8 @@
         "Pas d'eau de Javel : elle peut fixer la tache.",
         "Ne mets pas en machine avant d'avoir traité la tache."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "g_transpiration",
@@ -634,7 +642,8 @@
         "Pas d'eau très chaude pour commencer.",
         "Ne frotte pas avec une brosse dure : les fibres usées se déchirent."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "g_rouille",
@@ -647,7 +656,8 @@
         "Ne lave pas en machine avant traitement : la rouille peut marquer le reste du linge.",
         "Ne laisse pas l'objet rouillé en contact avec le tissu."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "g_inconnue",
@@ -661,7 +671,8 @@
         "Ne frotte pas.",
         "Pas de sèche-linge ni de fer tant que la tache est visible."
       ],
-      "next": "aig_regles_tissu"
+      "next": "aig_regles_tissu",
+      "lecture": true
     },
     {
       "id": "aig_regles_tissu",
@@ -727,7 +738,8 @@
         "Pas de lessive aux enzymes, d'eau de Javel ni d'oxygène actif : ils attaquent la fibre.",
         "Fais sécher à plat, loin d'un radiateur."
       ],
-      "next": "aig_test"
+      "next": "aig_test",
+      "lecture": true
     },
     {
       "id": "a_regles_synthetique",
@@ -740,20 +752,22 @@
         "Pas de fer chaud sur la zone traitée.",
         "Avant d'utiliser de l'alcool, teste-le sur une couture intérieure."
       ],
-      "next": "aig_test"
+      "next": "aig_test",
+      "lecture": true
     },
     {
       "id": "a_regles_jean",
       "type": "action",
-      "title": "À éviter : jean",
-      "message": "Ton jean est teint à l'indigo, une teinture qui part facilement. Respecte ces règles à chaque étape.",
+      "title": "Ton jean craint le frottement",
+      "message": "Un jean de couleur (bleu, gris, noir…) déteint facilement : sa teinture part avec l'eau et le frottement. Respecte ces règles à chaque étape.",
       "instructions": [
         "Travaille par l'envers du tissu.",
         "Ne frotte pas fort : le jean blanchit là où il est frotté.",
         "Jamais d'eau de Javel : elle laisse des taches claires définitives.",
         "Lave-le retourné, avec des vêtements foncés."
       ],
-      "next": "aig_test"
+      "next": "aig_test",
+      "lecture": true
     },
     {
       "id": "aig_test",
@@ -867,7 +881,8 @@
         "Pour la première méthode, laisse agir chaque produit deux fois plus longtemps qu'indiqué.",
         "Tu peux répéter la première méthode une fois avant de juger le résultat."
       ],
-      "next": "aig_prep"
+      "next": "aig_prep",
+      "lecture": true
     },
     {
       "id": "a_fixee_chaleur",
@@ -1032,6 +1047,21 @@
         "Des chiffons blancs et du papier absorbant",
         "Compte 30 minutes."
       ],
+      "besoins": [
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee",
+            "prod-fbd7d263"
+          ]
+        },
+        {
+          "id": "vinaigre_blanc",
+          "libelle": "Vinaigre blanc",
+          "produits": []
+        }
+      ],
       "next": "m1_tanins"
     },
     {
@@ -1046,6 +1076,20 @@
         "Laisse agir 15 minutes, en épongeant de temps en temps avec du papier absorbant.",
         "Rince à l'eau froide.",
         "Lave selon l'étiquette, puis regarde la zone avant de faire sécher."
+      ],
+      "besoins": [
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee"
+          ]
+        },
+        {
+          "id": "vinaigre_blanc",
+          "libelle": "Vinaigre blanc",
+          "produits": []
+        }
       ],
       "next": "q_resultat1"
     },
@@ -1062,6 +1106,15 @@
         "Une pièce aérée, loin de toute flamme : l'alcool est inflammable",
         "Compte 20 minutes."
       ],
+      "besoins": [
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee"
+          ]
+        }
+      ],
       "next": "m1_alcool"
     },
     {
@@ -1077,6 +1130,15 @@
         "Dépose une goutte de liquide vaisselle, tamponne, puis rince à l'eau froide.",
         "Lave selon l'étiquette, puis regarde la zone avant de faire sécher."
       ],
+      "besoins": [
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee"
+          ]
+        }
+      ],
       "next": "q_resultat1"
     },
     {
@@ -1090,6 +1152,15 @@
         "Des chiffons blancs",
         "Du papier absorbant",
         "Compte 20 minutes."
+      ],
+      "besoins": [
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee"
+          ]
+        }
       ],
       "next": "m1_eau_savon"
     },
@@ -1106,6 +1177,15 @@
         "Éponge avec du papier absorbant.",
         "Lave à 30 °C au plus, puis regarde la zone avant de faire sécher."
       ],
+      "besoins": [
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee"
+          ]
+        }
+      ],
       "next": "q_resultat1"
     },
     {
@@ -1120,6 +1200,15 @@
         "Du liquide vaisselle",
         "Des chiffons blancs",
         "Compte 45 minutes, dont 30 de trempage."
+      ],
+      "besoins": [
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee"
+          ]
+        }
       ],
       "next": "m1_sang"
     },
@@ -1136,6 +1225,15 @@
         "Rince à l'eau froide.",
         "Lave à 30 °C au plus, puis regarde la zone avant de faire sécher."
       ],
+      "besoins": [
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee"
+          ]
+        }
+      ],
       "next": "q_resultat1"
     },
     {
@@ -1150,6 +1248,22 @@
         "Du liquide vaisselle",
         "Du papier absorbant",
         "Compte 1 heure, dont 30 minutes de pose."
+      ],
+      "besoins": [
+        {
+          "id": "poudre_absorbante",
+          "libelle": "Poudre absorbante (terre de Sommières, talc, fécule de maïs)",
+          "produits": [
+            "prod-edb38fe7"
+          ]
+        },
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee"
+          ]
+        }
       ],
       "next": "m1_gras"
     },
@@ -1166,6 +1280,22 @@
         "Laisse agir 10 minutes, puis rince à l'eau tiède.",
         "Lave à la température la plus haute permise par l'étiquette, puis regarde la zone avant de faire sécher."
       ],
+      "besoins": [
+        {
+          "id": "poudre_absorbante",
+          "libelle": "Poudre absorbante (terre de Sommières, talc, fécule de maïs)",
+          "produits": [
+            "prod-edb38fe7"
+          ]
+        },
+        {
+          "id": "liquide_vaisselle",
+          "libelle": "Liquide vaisselle",
+          "produits": [
+            "prod-471d7aee"
+          ]
+        }
+      ],
       "next": "q_resultat1"
     },
     {
@@ -1180,7 +1310,14 @@
         "Une brosse souple",
         "Compte 1 heure."
       ],
-      "next": "m1_aureoles"
+      "next": "m1_aureoles",
+      "besoins": [
+        {
+          "id": "vinaigre_blanc",
+          "libelle": "Vinaigre blanc",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "m1_aureoles",
@@ -1194,7 +1331,14 @@
         "Rince à l'eau claire.",
         "Lave selon l'étiquette, puis regarde la zone avant de faire sécher."
       ],
-      "next": "q_resultat1"
+      "next": "q_resultat1",
+      "besoins": [
+        {
+          "id": "vinaigre_blanc",
+          "libelle": "Vinaigre blanc",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "p_jauni",
@@ -1207,7 +1351,14 @@
         "Une bassine assez grande pour y plonger le linge",
         "Compte une nuit de trempage."
       ],
-      "next": "m1_jauni"
+      "next": "m1_jauni",
+      "besoins": [
+        {
+          "id": "bicarbonate_soude",
+          "libelle": "Bicarbonate de soude",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "m1_jauni",
@@ -1221,7 +1372,14 @@
         "Rince à l'eau claire.",
         "Lave selon l'étiquette, puis regarde le linge avant de le faire sécher."
       ],
-      "next": "q_resultat1"
+      "next": "q_resultat1",
+      "besoins": [
+        {
+          "id": "bicarbonate_soude",
+          "libelle": "Bicarbonate de soude",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "p_rouille",
@@ -1346,7 +1504,19 @@
         "Des gants de ménage : le produit irrite la peau",
         "Compte au moins 1 heure et demie, trempage compris."
       ],
-      "next": "aig_oxygene"
+      "next": "aig_oxygene",
+      "besoins": [
+        {
+          "id": "percarbonate_soude",
+          "libelle": "Percarbonate de soude (oxygène actif)",
+          "produits": []
+        },
+        {
+          "id": "gants_menage",
+          "libelle": "Gants de ménage",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "aig_oxygene",
@@ -1380,7 +1550,19 @@
         "Rince à l'eau claire.",
         "Lave selon l'étiquette, puis regarde la zone avant de faire sécher."
       ],
-      "next": "q_resultat2"
+      "next": "q_resultat2",
+      "besoins": [
+        {
+          "id": "percarbonate_soude",
+          "libelle": "Percarbonate de soude (oxygène actif)",
+          "produits": []
+        },
+        {
+          "id": "gants_menage",
+          "libelle": "Gants de ménage",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "m2_oxygene_couleur",
@@ -1395,7 +1577,19 @@
         "Plonge le vêtement 1 heure, sans dépasser.",
         "Rince à l'eau claire, lave selon l'étiquette, puis regarde la zone avant de faire sécher."
       ],
-      "next": "q_resultat2"
+      "next": "q_resultat2",
+      "besoins": [
+        {
+          "id": "percarbonate_soude",
+          "libelle": "Percarbonate de soude (oxygène actif)",
+          "produits": []
+        },
+        {
+          "id": "gants_menage",
+          "libelle": "Gants de ménage",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "p2_fiel",
@@ -1407,6 +1601,15 @@
         "Une brosse souple",
         "De l'eau tiède",
         "Compte 45 minutes."
+      ],
+      "besoins": [
+        {
+          "id": "savon_fiel_boeuf",
+          "libelle": "Savon détachant au fiel de bœuf",
+          "produits": [
+            "prod-3f4d5273"
+          ]
+        }
       ],
       "next": "m2_fiel"
     },
@@ -1423,6 +1626,15 @@
         "Rince à l'eau tiède.",
         "Lave à la température la plus haute permise par l'étiquette, puis regarde la zone avant de faire sécher."
       ],
+      "besoins": [
+        {
+          "id": "savon_fiel_boeuf",
+          "libelle": "Savon détachant au fiel de bœuf",
+          "produits": [
+            "prod-3f4d5273"
+          ]
+        }
+      ],
       "next": "q_resultat2"
     },
     {
@@ -1437,7 +1649,19 @@
         "Une pièce aérée",
         "Compte 30 minutes."
       ],
-      "next": "m2_rouille"
+      "next": "m2_rouille",
+      "besoins": [
+        {
+          "id": "antirouille_textile",
+          "libelle": "Antirouille spécial textile",
+          "produits": []
+        },
+        {
+          "id": "gants_menage",
+          "libelle": "Gants de ménage",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "m2_rouille",
@@ -1451,7 +1675,19 @@
         "Rince abondamment à l'eau froide.",
         "Lave selon l'étiquette, puis regarde la zone avant de faire sécher."
       ],
-      "next": "q_resultat2"
+      "next": "q_resultat2",
+      "besoins": [
+        {
+          "id": "antirouille_textile",
+          "libelle": "Antirouille spécial textile",
+          "produits": []
+        },
+        {
+          "id": "gants_menage",
+          "libelle": "Gants de ménage",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "p2_enzymes",
@@ -1463,7 +1699,14 @@
         "Une bassine d'eau froide",
         "Compte 2 heures, trempage compris."
       ],
-      "next": "m2_enzymes"
+      "next": "m2_enzymes",
+      "besoins": [
+        {
+          "id": "lessive_enzymes",
+          "libelle": "Lessive liquide aux enzymes",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "m2_enzymes",
@@ -1478,7 +1721,14 @@
         "Rince à l'eau froide.",
         "Lave à 30 °C au plus, puis regarde la zone avant de faire sécher."
       ],
-      "next": "q_resultat2"
+      "next": "q_resultat2",
+      "besoins": [
+        {
+          "id": "lessive_enzymes",
+          "libelle": "Lessive liquide aux enzymes",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "p2_laine",
@@ -1492,7 +1742,19 @@
         "Une grande serviette éponge",
         "Compte 1 heure, plus le séchage à plat."
       ],
-      "next": "m2_laine"
+      "next": "m2_laine",
+      "besoins": [
+        {
+          "id": "lessive_laine",
+          "libelle": "Lessive spéciale laine, sans enzymes",
+          "produits": []
+        },
+        {
+          "id": "vinaigre_blanc",
+          "libelle": "Vinaigre blanc",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "m2_laine",
@@ -1507,7 +1769,19 @@
         "Roule le lainage dans la serviette pour l'essorer.",
         "Fais-le sécher à plat, loin d'un radiateur, puis regarde la zone."
       ],
-      "next": "q_resultat2"
+      "next": "q_resultat2",
+      "besoins": [
+        {
+          "id": "lessive_laine",
+          "libelle": "Lessive spéciale laine, sans enzymes",
+          "produits": []
+        },
+        {
+          "id": "vinaigre_blanc",
+          "libelle": "Vinaigre blanc",
+          "produits": []
+        }
+      ]
     },
     {
       "id": "q_resultat2",
@@ -1669,7 +1943,23 @@
       "id": "fin_gras",
       "type": "end",
       "title": "Fin : gras",
-      "summary": "Pour les prochaines taches grasses, garde une poudre absorbante et un savon détachant au fiel de bœuf, choisis parmi les produits conseillés de l'application. Mets un tablier pour cuisiner et enfile tes hauts avant de te maquiller."
+      "summary": "Pour les prochaines taches grasses, garde une poudre absorbante et un savon détachant au fiel de bœuf, choisis parmi les produits conseillés de l'application. Mets un tablier pour cuisiner et enfile tes hauts avant de te maquiller.",
+      "besoins": [
+        {
+          "id": "poudre_absorbante",
+          "libelle": "Poudre absorbante (terre de Sommières, talc, fécule de maïs)",
+          "produits": [
+            "prod-edb38fe7"
+          ]
+        },
+        {
+          "id": "savon_fiel_boeuf",
+          "libelle": "Savon détachant au fiel de bœuf",
+          "produits": [
+            "prod-3f4d5273"
+          ]
+        }
+      ]
     },
     {
       "id": "fin_encre",
@@ -1693,13 +1983,32 @@
       "id": "fin_inconnue",
       "type": "end",
       "title": "Fin : tache inconnue",
-      "summary": "Garde un détachant avant lavage polyvalent, choisi parmi les produits conseillés de l'application. À la prochaine tache, traite-la dans l'heure, à l'eau froide."
+      "summary": "Garde un détachant avant lavage polyvalent, choisi parmi les produits conseillés de l'application. À la prochaine tache, traite-la dans l'heure, à l'eau froide.",
+      "besoins": [
+        {
+          "id": "detachant_avant_lavage_polyvalent",
+          "libelle": "Détachant avant lavage polyvalent",
+          "produits": [
+            "prod-3f4d5273",
+            "prod-d33aa1a6"
+          ]
+        }
+      ]
     },
     {
       "id": "fin_pressing_delicat",
       "type": "end",
       "title": "Fin : pressing",
-      "summary": "Confie ce textile à un pressing. Pour les petites taches à venir, garde un détachant à sec en poudre, sans eau, choisi parmi les produits conseillés de l'application, et teste-le d'abord sur une zone cachée."
+      "summary": "Confie ce textile à un pressing. Pour les petites taches à venir, garde un détachant à sec en poudre, sans eau, choisi parmi les produits conseillés de l'application, et teste-le d'abord sur une zone cachée.",
+      "besoins": [
+        {
+          "id": "detachant_sec_poudre",
+          "libelle": "Détachant à sec en poudre (terre de Sommières)",
+          "produits": [
+            "prod-edb38fe7"
+          ]
+        }
+      ]
     },
     {
       "id": "fin_pressing_cuir",

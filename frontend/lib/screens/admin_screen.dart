@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config/genapp_branding.dart';
@@ -32,6 +33,8 @@ class _AdminScreenState extends State<AdminScreen> {
   bool? _backendCheckOk;
   String? _otaError;
   OtaPublishedVersion? _otaVersion;
+  String _versionInstallee = '-';
+  int _buildInstalle = 0;
 
   // OTA par APPGEN (2026-11-23, SIG-20261123073802) : le backend propre de la
   // GENAPP n'est ni démarré ni joignable pour une GENAPP sans backend.
@@ -48,7 +51,23 @@ class _AdminScreenState extends State<AdminScreen> {
     _controller = TextEditingController(text: widget.initialBackendUrl);
     _appgenController =
         TextEditingController(text: widget.initialAppgenBackendUrl);
+    _chargerVersionInstallee();
     _refreshOta();
+  }
+
+  Future<void> _chargerVersionInstallee() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _versionInstallee = '${info.version}+${info.buildNumber}';
+        _buildInstalle = int.tryParse(info.buildNumber) ?? 0;
+      });
+    } catch (_) {
+      // Version inconnue : le diagnostic le dit.
+    }
   }
 
   @override
@@ -260,8 +279,20 @@ class _AdminScreenState extends State<AdminScreen> {
         ),
         const SizedBox(height: 8),
         if (_loadingOta) const LinearProgressIndicator(),
+        Text('Version installée : $_versionInstallee',
+            key: const Key('ota-version-installee')),
         if (_otaVersion != null) ...[
-          Text('Version publiée: ${_otaVersion!.label}'),
+          Text('Version publiée : ${_otaVersion!.label}'),
+          const SizedBox(height: 4),
+          Text(
+            diagnosticOta(
+              versionInstallee: _versionInstallee,
+              buildInstalle: _buildInstalle,
+              publiee: _otaVersion!,
+            ),
+            key: const Key('ota-diagnostic'),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 4),
           SelectableText('APK: ${_otaVersion!.apkUrl}'),
         ],

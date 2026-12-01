@@ -1,7 +1,7 @@
 name: detash_frontend
 description: Frontend template invariant pour GENAPP (S004).
 publish_to: 'none'
-version: 0.2.2+4
+version: 0.7.0+16
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -12,6 +12,8 @@ dependencies:
   appgen_graph_runtime:
     path: ../shared/dart/appgen_graph_runtime
   http: ^1.2.2
+  # Captures pour le Store (S106) : PNG sans transparence, au ratio accepté.
+  image: ^4.2.0
   image_picker: ^1.1.2
   package_info_plus: ^8.3.1
   url_launcher: ^6.3.1
@@ -27,3 +29,5 @@ flutter:
   assets:
     - assets/graphs/
     - assets/affiliation/
+    # Logo du projet, copié depuis logos/logo.png à la génération (audit S175).
+    - assets/branding/

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,23 @@ String _numberRangeHint(double? min, double? max) {
   if (max != null) return " d'au plus ${fmt(max)}";
   return '';
 }
+
+/// Présentation du parcours (audit S175, 2026-11-29).
+///
+/// `atelier` : APPGEN, pour le concepteur et le startuper (en-tête, fil
+/// d'étapes cliquable, type d'étape). `genapp` : la GENAPP vue par son
+/// utilisateur final, sans vocabulaire d'atelier : une barre d'avancement fine,
+/// un lien « Étape précédente » en haut, ni fil d'étapes ni type d'étape.
+enum GraphWorkflowPresentation { atelier, genapp }
+
+final RegExp _marqueurImage =
+    RegExp(r'\s*\[image\s*:[^\]]*\]', caseSensitive: false);
+
+/// Retire les marqueurs « [image : …] » qu'un parcours prévoit pour ses
+/// illustrations (S082) : tant qu'ils ne deviennent pas des images, ils ne
+/// s'affichent pas (audit S175, n° 8).
+String sansMarqueursImage(String texte) =>
+    texte.replaceAll(_marqueurImage, '').trim();
 
 typedef GraphNodeLabelResolver = String Function(String nodeId);
 typedef GraphNodeSubtitleResolver = String? Function(Map<String, dynamic> node);
@@ -61,6 +79,8 @@ class GraphWorkflowView extends StatefulWidget {
     this.nodeSubtitle,
     this.defaultTextValue,
     this.endActionsBuilder,
+    this.endContentBuilder,
+    this.actionContentBuilder,
     this.onImportCollection,
     this.onImportFromCatalog,
     this.onActionNodeShown,
@@ -68,7 +88,19 @@ class GraphWorkflowView extends StatefulWidget {
     this.extraCards = const <Widget>[],
     this.bottomPadding = 32,
     this.workflowLabel = 'Workflow APPGEN',
+    this.restartLabel = 'Relancer le workflow',
+    this.endLabel = 'Fin de workflow',
+    this.showCollectedAnswers = true,
+    this.presentation = GraphWorkflowPresentation.atelier,
+    this.canGoBack,
   });
+
+  final GraphWorkflowPresentation presentation;
+
+  /// Retour possible vers une étape montrée. Par défaut : un historique non
+  /// vide. L'appelant précise avec `GraphEngine.canGoBack`, qui ignore les
+  /// routers et nœuds masqués (SIG-20261129123655).
+  final bool? canGoBack;
 
   final GraphRuntimePayload payload;
   final String graphTitle;
@@ -94,6 +126,14 @@ class GraphWorkflowView extends StatefulWidget {
   final GraphNodeSubtitleResolver? nodeSubtitle;
   final GraphNodeDefaultTextResolver? defaultTextValue;
   final GraphEndActionsBuilder? endActionsBuilder;
+
+  /// Contenu ajouté à la fin du parcours, sous le résumé et avant les boutons
+  /// (S137 : produits conseillés selon les réponses dans une GENAPP).
+  final GraphEndActionsBuilder? endContentBuilder;
+
+  /// Contenu ajouté à une étape `action`, sous ses consignes et avant les
+  /// boutons (S137 : « Produits recommandés », produits rattachés aux besoins).
+  final GraphEndActionsBuilder? actionContentBuilder;
   final Future<List<Map<String, dynamic>>> Function(Map<String, dynamic> node)?
       onImportCollection;
   final Future<List<Map<String, dynamic>>> Function(Map<String, dynamic> node)?
@@ -104,6 +144,17 @@ class GraphWorkflowView extends StatefulWidget {
   final double bottomPadding;
   final String workflowLabel;
 
+  /// Bouton de la fin du parcours. Une GENAPP le formule pour son utilisateur final
+  /// (SIG-20261125150120 : « relancer le workflow » ne lui parle pas).
+  final String restartLabel;
+
+  /// Étiquette au-dessus du titre du nœud de fin.
+  final String endLabel;
+
+  /// Liste brute des réponses (clé : valeur) à la fin du parcours. Utile en atelier
+  /// APPGEN ; une GENAPP la masque, ses clés techniques ne parlent pas à l'utilisateur final.
+  final bool showCollectedAnswers;
+
   @override
   State<GraphWorkflowView> createState() => _GraphWorkflowViewState();
 }
@@ -113,6 +164,35 @@ class _GraphWorkflowViewState extends State<GraphWorkflowView> {
   final Set<String> _selectedMulti = <String>{};
   String? _selectedChoice;
   String? _lastRenderedNodeId;
+
+  /// Choix unique (2026-11-27, demande du concepteur) : toucher une option
+  /// répond directement, sans « Valider la réponse ». La pastille se colore
+  /// le temps de [delaiChoixDirect] pour qu'on voie ce qu'on a choisi.
+  /// `"confirm": true` sur la question garde le bouton (choix lourd de
+  /// conséquences). Un second toucher pendant l'envoi est ignoré.
+  static const Duration delaiChoixDirect = Duration(milliseconds: 200);
+  bool _choixEnCours = false;
+
+  Future<void> _choisir(String value) async {
+    if (_choixEnCours) {
+      return;
+    }
+    setState(() => _selectedChoice = value);
+    if (widget.payload.currentNode['confirm'] == true) {
+      return;
+    }
+    _choixEnCours = true;
+    final nodeId = widget.payload.state.currentNodeId;
+    try {
+      await Future<void>.delayed(delaiChoixDirect);
+      if (!mounted || widget.payload.state.currentNodeId != nodeId) {
+        return;
+      }
+      await widget.onAnswer(value);
+    } finally {
+      _choixEnCours = false;
+    }
+  }
 
   @override
   void dispose() {
@@ -288,6 +368,16 @@ class _GraphWorkflowViewState extends State<GraphWorkflowView> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  bool get _genapp => widget.presentation == GraphWorkflowPresentation.genapp;
+
+  bool get _peutRevenir =>
+      widget.canGoBack ?? widget.payload.state.history.isNotEmpty;
+
+  /// Bouton « Retour étape » dans la carte : en atelier seulement, et
+  /// seulement quand un retour est possible (plus de bouton grisé à la
+  /// première étape, audit S175 n° 5).
+  bool get _retourDansLaCarte => !_genapp && _peutRevenir;
+
   @override
   Widget build(BuildContext context) {
     _primeNodeInputsIfNeeded();
@@ -296,25 +386,30 @@ class _GraphWorkflowViewState extends State<GraphWorkflowView> {
         ListView(
           padding: EdgeInsets.fromLTRB(
             16,
-            16,
+            _genapp ? 8 : 16,
             16,
             widget.bottomPadding + MediaQuery.of(context).viewPadding.bottom,
           ),
           children: [
-            _WorkflowHeader(
-              workflowLabel: widget.workflowLabel,
-              graphId: widget.payload.graphId,
-              graphTitle: widget.graphTitle,
-              graphDescription: widget.graphDescription,
-              stepLabel: widget.stepLabel,
-              versionLabel: widget.versionLabel,
-              projectId: widget.projectId,
-              backendUrl: widget.backendUrl,
-              progress: widget.progress,
-              isFinished: widget.payload.isFinished,
-              debugMode: widget.debugMode,
-            ),
-            const SizedBox(height: 12),
+            if (_genapp)
+              _BarreAvancement(
+                progress: widget.payload.isFinished ? 1 : widget.progress,
+              )
+            else
+              _WorkflowHeader(
+                workflowLabel: widget.workflowLabel,
+                graphId: widget.payload.graphId,
+                graphTitle: widget.graphTitle,
+                graphDescription: widget.graphDescription,
+                stepLabel: widget.stepLabel,
+                versionLabel: widget.versionLabel,
+                projectId: widget.projectId,
+                backendUrl: widget.backendUrl,
+                progress: widget.progress,
+                isFinished: widget.payload.isFinished,
+                debugMode: widget.debugMode,
+              ),
+            SizedBox(height: _genapp ? 4 : 12),
             if (widget.showIntro) ...[
               _GraphIntroCard(
                 title: widget.introTitle,
@@ -323,14 +418,28 @@ class _GraphWorkflowViewState extends State<GraphWorkflowView> {
                 onContinue: widget.onIntroContinue,
               ),
             ] else ...[
-              _WorkflowPath(
-                history: widget.payload.state.history,
-                currentNodeId: widget.payload.state.currentNodeId,
-                labelById: widget.labelById,
-                showStepNumbering: widget.showPathNumbering,
-                onStepTap: widget.onPathTap,
-              ),
-              const SizedBox(height: 12),
+              if (_genapp)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _peutRevenir
+                      ? TextButton.icon(
+                          key: const Key('etape-precedente'),
+                          onPressed: widget.loading ? null : widget.onBack,
+                          icon: const Icon(Icons.arrow_back),
+                          label: const Text('Étape précédente'),
+                        )
+                      : const SizedBox(height: 8),
+                )
+              else ...[
+                _WorkflowPath(
+                  history: widget.payload.state.history,
+                  currentNodeId: widget.payload.state.currentNodeId,
+                  labelById: widget.labelById,
+                  showStepNumbering: widget.showPathNumbering,
+                  onStepTap: widget.onPathTap,
+                ),
+                const SizedBox(height: 12),
+              ],
               _buildCurrentNodeCard(),
             ],
             for (final extraCard in widget.extraCards) ...[
@@ -378,7 +487,11 @@ class _GraphWorkflowViewState extends State<GraphWorkflowView> {
           selectedChoice: _selectedChoice,
           selectedMulti: _selectedMulti,
           textController: _textController,
-          onChoiceChanged: (value) => setState(() => _selectedChoice = value),
+          onChoiceChanged: (value) {
+            if (value != null) {
+              unawaited(_choisir(value));
+            }
+          },
           onMultiChanged: (value, isSelected) {
             setState(() {
               if (isSelected) {
@@ -392,16 +505,24 @@ class _GraphWorkflowViewState extends State<GraphWorkflowView> {
           onSubmitText: _submitText,
           onSubmitMulti: _submitMulti,
           onBack: widget.onBack,
-          canGoBack: widget.payload.state.history.isNotEmpty,
+          canGoBack: _retourDansLaCarte,
+          afficherType: !_genapp,
         ),
       'action' => _ActionNodeCard(
           node: node,
           subtitle: subtitle,
           answers: widget.payload.state.answers,
           instructionsResolver: widget.actionInstructionsResolver,
+          content: widget.actionContentBuilder?.call(
+                context,
+                node,
+                widget.payload.state.answers,
+              ) ??
+              const <Widget>[],
           onContinue: () => widget.onAnswer(null),
           onBack: widget.onBack,
-          canGoBack: widget.payload.state.history.isNotEmpty,
+          canGoBack: _retourDansLaCarte,
+          afficherType: !_genapp,
         ),
       'collection' => _CollectionNodeCard(
           key: ValueKey('collection-${widget.payload.state.currentNodeId}'),
@@ -412,13 +533,24 @@ class _GraphWorkflowViewState extends State<GraphWorkflowView> {
           onImport: widget.onImportCollection,
           onImportFromCatalog: widget.onImportFromCatalog,
           onBack: widget.onBack,
-          canGoBack: widget.payload.state.history.isNotEmpty,
+          canGoBack: _retourDansLaCarte,
+          afficherType: !_genapp,
         ),
       'end' => _EndNodeCard(
+          afficherType: !_genapp,
           node: node,
           subtitle: subtitle,
           answers: widget.payload.state.answers,
           onRestart: widget.onRestart,
+          restartLabel: widget.restartLabel,
+          endLabel: widget.endLabel,
+          showCollectedAnswers: widget.showCollectedAnswers,
+          content: widget.endContentBuilder?.call(
+                context,
+                node,
+                widget.payload.state.answers,
+              ) ??
+              const <Widget>[],
           actions: widget.endActionsBuilder?.call(
                 context,
                 node,
@@ -513,6 +645,26 @@ class _WorkflowHeader extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Avancement dans une GENAPP : une barre fine, sans texte (audit S175, n° 2).
+class _BarreAvancement extends StatelessWidget {
+  const _BarreAvancement({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      key: const Key('barre-avancement'),
+      borderRadius: BorderRadius.circular(4),
+      child: LinearProgressIndicator(
+        value: progress.clamp(0, 1).toDouble(),
+        minHeight: 6,
+        semanticsLabel: 'Avancement',
       ),
     );
   }
@@ -689,8 +841,10 @@ class _QuestionNodeCard extends StatelessWidget {
     required this.onSubmitMulti,
     required this.onBack,
     required this.canGoBack,
+    this.afficherType = true,
   });
 
+  final bool afficherType;
   final Map<String, dynamic> node;
   final String? subtitle;
   final List<GraphChoice> choices;
@@ -714,10 +868,12 @@ class _QuestionNodeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Question', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 8),
+            if (afficherType) ...[
+              Text('Question', style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 8),
+            ],
             Text(
-              (node['prompt'] ?? 'Question').toString(),
+              sansMarqueursImage((node['prompt'] ?? 'Question').toString()),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (subtitle != null) ...[
@@ -751,6 +907,7 @@ class _QuestionNodeCard extends StatelessWidget {
                 selectedChoice: selectedChoice,
                 onChoiceChanged: onChoiceChanged,
                 onSubmitChoice: onSubmitChoice,
+                confirmer: node['confirm'] == true,
                 onBack: onBack,
                 canGoBack: canGoBack,
               ),
@@ -871,6 +1028,7 @@ class _ChoiceQuestionInput extends StatelessWidget {
     required this.onSubmitChoice,
     required this.onBack,
     required this.canGoBack,
+    this.confirmer = false,
   });
 
   final List<GraphChoice> choices;
@@ -879,6 +1037,9 @@ class _ChoiceQuestionInput extends StatelessWidget {
   final Future<void> Function() onSubmitChoice;
   final Future<void> Function() onBack;
   final bool canGoBack;
+
+  /// `"confirm": true` : le choix se valide par le bouton, comme avant.
+  final bool confirmer;
 
   @override
   Widget build(BuildContext context) {
@@ -893,18 +1054,28 @@ class _ChoiceQuestionInput extends StatelessWidget {
               ChoiceChip(
                 label: Text(choice.label),
                 selected: selectedChoice == choice.value,
+                // Retoucher l'option déjà choisie (retour sur la question) répond aussi.
                 onSelected: (_) => onChoiceChanged(choice.value),
               ),
           ],
         ),
-        const SizedBox(height: 12),
-        _NodeActions(
-          primaryLabel: 'Valider la réponse',
-          primaryIcon: Icons.play_arrow,
-          onPrimary: onSubmitChoice,
-          onBack: onBack,
-          canGoBack: canGoBack,
-        ),
+        if (confirmer) ...[
+          const SizedBox(height: 12),
+          _NodeActions(
+            primaryLabel: 'Valider la réponse',
+            primaryIcon: Icons.play_arrow,
+            onPrimary: onSubmitChoice,
+            onBack: onBack,
+            canGoBack: canGoBack,
+          ),
+        ] else if (canGoBack) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onBack,
+            icon: const Icon(Icons.undo),
+            label: const Text('Retour étape'),
+          ),
+        ],
       ],
     );
   }
@@ -916,15 +1087,19 @@ class _ActionNodeCard extends StatelessWidget {
     required this.subtitle,
     required this.answers,
     required this.instructionsResolver,
+    required this.content,
     required this.onContinue,
     required this.onBack,
     required this.canGoBack,
+    this.afficherType = true,
   });
 
+  final bool afficherType;
   final Map<String, dynamic> node;
   final String? subtitle;
   final Map<String, dynamic> answers;
   final GraphActionInstructionsResolver? instructionsResolver;
+  final List<Widget> content;
   final Future<void> Function() onContinue;
   final Future<void> Function() onBack;
   final bool canGoBack;
@@ -939,25 +1114,38 @@ class _ActionNodeCard extends StatelessWidget {
     if (resolver != null) {
       instructions = resolver(node, instructions, answers);
     }
+    instructions = instructions
+        .map(sansMarqueursImage)
+        .where((item) => item.isNotEmpty)
+        .toList();
+    final message = sansMarqueursImage((node['message'] ?? '').toString());
 
+    // `"lecture": true` (2026-11-27) : étape d'information, rien à faire que
+    // lire. Elle ne se présente ni comme une action ni comme « réalisée ».
+    final lecture = node['lecture'] == true;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Action', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 8),
+            if (afficherType) ...[
+              Text(lecture ? 'À lire' : 'Action',
+                  style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 8),
+            ],
             Text(
-              (node['title'] ?? 'Étape action').toString(),
+              sansMarqueursImage((node['title'] ?? 'Étape action').toString()),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 6),
               Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
             ],
-            const SizedBox(height: 8),
-            Text((node['message'] ?? '').toString()),
+            if (message.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(message),
+            ],
             if (instructions.isNotEmpty) ...[
               const SizedBox(height: 12),
               for (final instruction in instructions)
@@ -972,10 +1160,15 @@ class _ActionNodeCard extends StatelessWidget {
                   ),
                 ),
             ],
+            if (content.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ...content,
+            ],
             const SizedBox(height: 12),
             _NodeActions(
-              primaryLabel: 'Étape réalisée, continuer',
-              primaryIcon: Icons.check,
+              primaryLabel:
+                  lecture ? "J'ai lu, continuer" : 'Étape réalisée, continuer',
+              primaryIcon: lecture ? Icons.arrow_forward : Icons.check,
               onPrimary: onContinue,
               onBack: onBack,
               canGoBack: canGoBack,
@@ -1001,8 +1194,10 @@ class _CollectionNodeCard extends StatefulWidget {
     required this.canGoBack,
     this.onImport,
     this.onImportFromCatalog,
+    this.afficherType = true,
   });
 
+  final bool afficherType;
   final Map<String, dynamic> node;
   final String? subtitle;
   final List<Map<String, dynamic>> initialItems;
@@ -1172,6 +1367,25 @@ class _CollectionNodeCardState extends State<_CollectionNodeCard> {
     await widget.onSubmit(_items);
   }
 
+  Widget? _vignette(Map<String, dynamic> item) {
+    final url = (item['imageUrl'] ?? '').toString().trim();
+    if (!url.startsWith('http')) {
+      return null;
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: Image.network(
+        url,
+        key: const Key('collection-vignette'),
+        width: 48,
+        height: 48,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) =>
+            const Icon(Icons.image_not_supported_outlined),
+      ),
+    );
+  }
+
   String _itemSummary(Map<String, dynamic> item) {
     if (_schema.isEmpty) {
       return item.toString();
@@ -1195,8 +1409,10 @@ class _CollectionNodeCardState extends State<_CollectionNodeCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Liste', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 8),
+            if (widget.afficherType) ...[
+              Text('Liste', style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 8),
+            ],
             Text(
               (widget.node['title'] ?? 'Éléments').toString(),
               style: Theme.of(context).textTheme.titleMedium,
@@ -1258,6 +1474,9 @@ class _CollectionNodeCardState extends State<_CollectionNodeCard> {
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
+                    // Vignette quand l'élément porte une image (produits
+                    // d'affiliation, demande du concepteur du 2026-11-29).
+                    leading: _vignette(_items[i]),
                     title: Text(_itemSummary(_items[i])),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline),
@@ -1310,13 +1529,23 @@ class _EndNodeCard extends StatelessWidget {
     required this.subtitle,
     required this.answers,
     required this.onRestart,
+    required this.restartLabel,
+    required this.endLabel,
+    required this.showCollectedAnswers,
+    required this.content,
     required this.actions,
+    this.afficherType = true,
   });
 
+  final bool afficherType;
   final Map<String, dynamic> node;
   final String? subtitle;
   final Map<String, dynamic> answers;
   final Future<void> Function() onRestart;
+  final String restartLabel;
+  final String endLabel;
+  final bool showCollectedAnswers;
+  final List<Widget> content;
   final List<Widget> actions;
 
   @override
@@ -1327,13 +1556,15 @@ class _EndNodeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (afficherType) ...[
+              Text(
+                endLabel,
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+            ],
             Text(
-              'Fin de workflow',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              (node['title'] ?? 'Terminé').toString(),
+              sansMarqueursImage((node['title'] ?? 'Terminé').toString()),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (subtitle != null) ...[
@@ -1341,21 +1572,27 @@ class _EndNodeCard extends StatelessWidget {
               Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
             ],
             const SizedBox(height: 8),
-            Text((node['summary'] ?? '').toString()),
-            const SizedBox(height: 12),
-            Text(
-              'Réponses collectées',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            if (answers.isEmpty)
-              const Text('Aucune réponse enregistrée.')
-            else
-              for (final entry in answers.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text('${entry.key}: ${entry.value}'),
-                ),
+            Text(sansMarqueursImage((node['summary'] ?? '').toString())),
+            if (content.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ...content,
+            ],
+            if (showCollectedAnswers) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Réponses collectées',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const SizedBox(height: 8),
+              if (answers.isEmpty)
+                const Text('Aucune réponse enregistrée.')
+              else
+                for (final entry in answers.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('${entry.key}: ${entry.value}'),
+                  ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -1364,7 +1601,7 @@ class _EndNodeCard extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onRestart,
                   icon: const Icon(Icons.replay),
-                  label: const Text('Relancer le workflow'),
+                  label: Text(restartLabel),
                 ),
                 ...actions,
               ],
@@ -1402,11 +1639,12 @@ class _NodeActions extends StatelessWidget {
           icon: Icon(primaryIcon),
           label: Text(primaryLabel),
         ),
-        OutlinedButton.icon(
-          onPressed: canGoBack ? onBack : null,
-          icon: const Icon(Icons.undo),
-          label: const Text('Retour étape'),
-        ),
+        if (canGoBack)
+          OutlinedButton.icon(
+            onPressed: onBack,
+            icon: const Icon(Icons.undo),
+            label: const Text('Retour étape'),
+          ),
       ],
     );
   }

@@ -46,6 +46,26 @@ Uri? resolveApkUrl(String baseUrl, String apkUrl) {
   return base == null || !base.hasScheme ? null : base.resolveUri(apk);
 }
 
+/// Situation de la version installée face à la version publiée, comme dans
+/// APPGEN (SIG-20261129173308) : sans elle, on ne sait pas s'il faut télécharger.
+String diagnosticOta({
+  required String versionInstallee,
+  required int buildInstalle,
+  required OtaPublishedVersion publiee,
+}) {
+  if (buildInstalle <= 0) {
+    return 'Version installée inconnue : impossible de comparer.';
+  }
+  if (publiee.versionCode > buildInstalle) {
+    return 'Mise à jour disponible : ${publiee.label} '
+        '(installée : $versionInstallee).';
+  }
+  if (publiee.versionCode == buildInstalle) {
+    return 'Tu as déjà la dernière version.';
+  }
+  return 'La version installée est plus récente que la version publiée.';
+}
+
 class OtaUpdateService {
   OtaUpdateService({required this.baseUrl, http.Client? client})
       : _client = client ?? http.Client();

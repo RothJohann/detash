@@ -68,6 +68,10 @@ class _SignalementsScreenState extends State<SignalementsScreen> {
   String? _selectedTestId;
   int? _selectedEtapeNo;
 
+  bool _chargementListe = false;
+  String? _erreurListe;
+  List<GenappSignalementExistant> _existants = const [];
+
   GenappSignalementService get _service =>
       GenappSignalementService(appgenBackendUrl: widget.appgenBackendUrl);
 
@@ -76,6 +80,69 @@ class _SignalementsScreenState extends State<SignalementsScreen> {
     super.initState();
     _commentController = TextEditingController();
     _logsController = TextEditingController();
+    _chargerExistants();
+  }
+
+  Future<void> _chargerExistants() async {
+    setState(() {
+      _chargementListe = true;
+      _erreurListe = null;
+    });
+    try {
+      final liste = await _service.fetchSignalements(GenappBranding.slug);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _existants = liste);
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _erreurListe = 'Liste indisponible : $error');
+    } finally {
+      if (mounted) {
+        setState(() => _chargementListe = false);
+      }
+    }
+  }
+
+  String _libelleCategorie(String code) {
+    for (final item in genappSignalementCategoryItems) {
+      if (item.value == code && item.child is Text) {
+        return (item.child as Text).data ?? code;
+      }
+    }
+    return code;
+  }
+
+  Widget _carteExistant(GenappSignalementExistant s) {
+    final date = s.createdAt.length >= 10 ? s.createdAt.substring(0, 10) : '';
+    final details = [
+      libelleStatutSignalement(s.status),
+      _libelleCategorie(s.category),
+      if (date.isNotEmpty) date,
+      if (s.genappVersion.isNotEmpty) s.genappVersion,
+    ].join(' · ');
+    return Card(
+      key: Key('signalement-${s.id}'),
+      child: ExpansionTile(
+        title: Text(s.comment, maxLines: 2, overflow: TextOverflow.ellipsis),
+        subtitle: Text(details),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SelectableText(s.comment),
+          const SizedBox(height: 8),
+          Text(
+            s.treatmentNote.isEmpty
+                ? 'Pas encore traité.'
+                : 'Traitement : ${s.treatmentNote}',
+          ),
+          const SizedBox(height: 4),
+          SelectableText(s.id, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
   }
 
   @override
@@ -303,6 +370,7 @@ class _SignalementsScreenState extends State<SignalementsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Signalement envoyé: ${result.id}')),
       );
+      _chargerExistants();
     } catch (error) {
       if (!mounted) {
         return;
@@ -391,7 +459,8 @@ class _SignalementsScreenState extends State<SignalementsScreen> {
               label: const Text('Ajouter capture'),
             ),
             OutlinedButton.icon(
-              onPressed: busy ? null : () => _pickAttachment(ImageSource.camera),
+              onPressed:
+                  busy ? null : () => _pickAttachment(ImageSource.camera),
               icon: const Icon(Icons.photo_camera_outlined),
               label: const Text('Prendre photo'),
             ),
@@ -549,6 +618,28 @@ class _SignalementsScreenState extends State<SignalementsScreen> {
             style: TextStyle(color: scheme.error),
           ),
         ],
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Signalements envoyés (${_existants.length})',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Rafraîchir',
+              onPressed: _chargementListe ? null : _chargerExistants,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        if (_chargementListe) const LinearProgressIndicator(),
+        if (_erreurListe != null)
+          Text(_erreurListe!, style: TextStyle(color: scheme.error)),
+        if (!_chargementListe && _erreurListe == null && _existants.isEmpty)
+          const Text('Aucun signalement envoyé depuis cette app.'),
+        for (final s in _existants) _carteExistant(s),
       ],
     );
   }

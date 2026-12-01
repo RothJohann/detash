@@ -1,7 +1,12 @@
 import 'package:appgen_graph_runtime/appgen_graph_runtime.dart';
 import 'package:flutter/material.dart';
 
+import '../config/genapp_branding.dart';
+import '../models/affiliation_product.dart';
+import '../services/affiliation_service.dart';
 import '../services/local_graph_repository.dart';
+import '../services/produits_parcours.dart';
+import '../widgets/affiliation_widgets.dart';
 
 class WorkflowScreen extends StatefulWidget {
   const WorkflowScreen({
@@ -17,6 +22,13 @@ class WorkflowScreen extends StatefulWidget {
 
 class _WorkflowScreenState extends State<WorkflowScreen> {
   final LocalGraphRepository _repository = const LocalGraphRepository();
+  late final AffiliationService _affiliation =
+      AffiliationService(backendUrl: widget.backendUrl);
+
+  /// Produits rattachés aux besoins des étapes (S137, D-064) : montrés à
+  /// l'étape (« Produits recommandés ») et récapitulés en fin de parcours (« Le matériel de ce parcours »).
+  ProduitsDuParcours _produits =
+      ProduitsDuParcours(const <AffiliationProduct>[]);
 
   Map<String, dynamic>? _graph;
   GraphRuntimePayload? _payload;
@@ -38,6 +50,14 @@ class _WorkflowScreenState extends State<WorkflowScreen> {
       _loading = true;
       _error = null;
     });
+
+    if (_produits.estVide) {
+      try {
+        _produits = ProduitsDuParcours(await _affiliation.loadProducts());
+      } catch (_) {
+        // Sans catalogue lisible, le parcours se déroule sans produits.
+      }
+    }
 
     try {
       final graph = await _repository.loadDefaultGraph();
@@ -95,22 +115,44 @@ class _WorkflowScreenState extends State<WorkflowScreen> {
     }
   }
 
-  Future<void> _goBackOneStep() async {
-    final payload = _payload;
-    if (payload == null || payload.state.history.isEmpty) {
-      return;
-    }
-    final newHistory = List<String>.from(payload.state.history);
-    final previousNode = newHistory.removeLast();
-    final state = payload.state.toJson()
-      ..['current_node_id'] = previousNode
-      ..['history'] = newHistory
-      ..['is_finished'] = false
-      ..['last_transition_reason'] = 'ui_back';
+  /// Moteur local du parcours, pour le retour et l'avancement.
+  GraphEngine? get _engine {
     final graph = _graph;
     if (graph == null) {
+      return null;
+    }
+    try {
+      return GraphEngine(graph);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool get _peutRevenir {
+    final payload = _payload;
+    final engine = _engine;
+    if (payload == null || engine == null) {
+      return false;
+    }
+    return engine.canGoBack(GraphState.fromJson(payload.state.toJson()));
+  }
+
+  /// Retour à l'étape montrée précédente : les aiguillages et étapes masquées
+  /// de l'historique sont sautés (SIG-20261129123655 : « Retour étape » restait
+  /// sur place après un aiguillage).
+  Future<void> _goBackOneStep() async {
+    final payload = _payload;
+    final graph = _graph;
+    final engine = _engine;
+    if (payload == null || graph == null || engine == null) {
       return;
     }
+    final etat = GraphState.fromJson(payload.state.toJson());
+    final retour = engine.back(etat);
+    if (retour.currentNodeId == etat.currentNodeId) {
+      return;
+    }
+    final state = retour.toJson();
     setState(() {
       _loading = true;
       _error = null;
@@ -166,18 +208,66 @@ class _WorkflowScreenState extends State<WorkflowScreen> {
     return nodeId;
   }
 
+  /// « Produits recommandés » sous les consignes d'une étape dont les besoins ont des
+  /// produits rattachés. Rien sinon : pas de bloc vide.
+  List<Widget> _produitsDeLEtape(
+    BuildContext context,
+    Map<String, dynamic> node,
+    Map<String, dynamic> answers,
+  ) {
+    // « Produits recommandés » plutôt que « Où les trouver » (SIG-20261129172947).
+    return _bloc(context, 'Produits recommandés', _produits.pourEtape(node));
+  }
+
+  /// « Le matériel de ce parcours » en fin de parcours : produits des étapes
+  /// traversées et de la fin, sans doublon. Titre neutre (2026-11-26) : il vaut
+  /// pour un achat unique comme pour un consommable.
+  List<Widget> _produitsDeLaFin(
+    BuildContext context,
+    Map<String, dynamic> node,
+    Map<String, dynamic> answers,
+  ) {
+    final historique = _payload?.state.history ?? const <String>[];
+    return _bloc(
+      context,
+      'Le matériel de ce parcours',
+      _produits.recapitulatif(_graph, historique, node),
+      // Tutoiement, comme le reste de la GENAPP (audit S175, n° 11).
+      note: "Retrouve ces produits à tout moment dans l'onglet Produits.",
+    );
+  }
+
+  List<Widget> _bloc(
+    BuildContext context,
+    String titre,
+    List<AffiliationProduct> produits, {
+    String? note,
+  }) {
+    if (produits.isEmpty) {
+      return const <Widget>[];
+    }
+    return <Widget>[
+      ProduitsDuParcoursBloc(
+        titre: titre,
+        produits: produits,
+        note: note,
+        onOpen: (produit) => ouvrirProduit(context, _affiliation, produit),
+      ),
+    ];
+  }
+
+  /// Étapes montrées / (montrées + restantes au plus court) : l'ancien calcul
+  /// divisait par tous les nœuds du graphe (11 % après dix étapes, audit S175).
   double _computeProgress() {
     final payload = _payload;
-    final nodes = _graph?['nodes'];
-    if (payload == null || nodes is! List || nodes.isEmpty) {
+    final engine = _engine;
+    if (payload == null || engine == null) {
       return 0;
     }
     if (payload.isFinished) {
       return 1;
     }
-    return (payload.state.history.toSet().length / nodes.length)
-        .clamp(0, 1)
-        .toDouble();
+    return engine.avancement(GraphState.fromJson(payload.state.toJson()));
   }
 
   @override
@@ -210,17 +300,41 @@ class _WorkflowScreenState extends State<WorkflowScreen> {
       return const Center(child: Text('Aucun payload runtime.'));
     }
 
+    final peutRevenir = _peutRevenir;
+    // Le bouton retour du téléphone remonte aussi d'une étape dans le parcours.
+    return PopScope(
+      canPop: !peutRevenir,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && peutRevenir && !_loading) {
+          _goBackOneStep();
+        }
+      },
+      child: _vue(payload, peutRevenir),
+    );
+  }
+
+  Widget _vue(GraphRuntimePayload payload, bool peutRevenir) {
     return GraphWorkflowView(
       payload: payload,
-      graphTitle: 'Workflow de validation technique',
-      graphDescription:
-          'Validation du socle invariant rendu avec le composant partagé APPGEN/GENAPP.',
+      // Présentation pour l'utilisateur final (audit S175) : ni en-tête, ni fil
+      // d'étapes, ni type d'étape ; « Étape précédente » en haut.
+      presentation: GraphWorkflowPresentation.genapp,
+      canGoBack: peutRevenir,
+      // Textes vus par l'utilisateur final de la GENAPP (SIG-20261125150120) : plus de
+      // vocabulaire d'atelier (« workflow », « socle invariant »).
+      graphTitle: GenappBranding.workflowDisplayLabel,
+      graphDescription: '',
       projectId: 'GENAPP',
       backendUrl: widget.backendUrl,
       progress: _computeProgress(),
       loading: _loading,
       debugMode: false,
-      workflowLabel: 'Workflow GENAPP',
+      workflowLabel: GenappBranding.title,
+      restartLabel: 'Recommencer depuis le début',
+      endLabel: 'Résultat',
+      showCollectedAnswers: false,
+      actionContentBuilder: _produitsDeLEtape,
+      endContentBuilder: _produitsDeLaFin,
       labelById: _nodeLabelById,
       onAnswer: _answer,
       onBack: _goBackOneStep,

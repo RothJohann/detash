@@ -7,7 +7,16 @@ import 'package:genapp_template_frontend/screens/workflow_screen.dart';
 void main() {
   testWidgets('affiche le shell template', (tester) async {
     await tester.pumpWidget(const GenappTemplateApp());
-    expect(find.text('GENAPP Template'), findsAtLeastNWidgets(1));
+    await tester.pumpAndSettle();
+    // Le nom une seule fois (audit S175, n° 14) : pas dans la barre du haut de
+    // l'Accueil ; ici le modèle n'a pas de logo, le nom s'affiche en titre.
+    expect(find.text('GENAPP Template'), findsOneWidget);
+    expect(find.byKey(const Key('accueil-titre')), findsOneWidget);
+    // Accueil de l'utilisateur final (audit S175, n° 1) : plus de texte
+    // technique du modèle, un bouton « Commencer ».
+    expect(find.textContaining('Socle invariant'), findsNothing);
+    expect(find.text('Commencer'), findsOneWidget);
+    expect(find.byKey(const Key('accueil-logo')), findsOneWidget);
     expect(find.text('Workflow'), findsOneWidget);
     expect(find.text('Admin'), findsOneWidget);
     expect(find.byIcon(Icons.bug_report_outlined), findsOneWidget);
@@ -65,5 +74,15 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Erreur runtime'), findsNothing);
+
+    // Présentation GENAPP (audit S175) : barre d'avancement, pas d'en-tête ni
+    // de type d'étape ; « Étape précédente » ramène à l'étape d'avant.
+    expect(find.byKey(const Key('barre-avancement')), findsOneWidget);
+    expect(find.textContaining('Statut'), findsNothing);
+    expect(find.text('Question'), findsNothing);
+    await tester.tap(find.byKey(const Key('etape-precedente')));
+    await tester.pumpAndSettle();
+    expect(find.text('Bienvenue'), findsOneWidget);
+    expect(find.byKey(const Key('etape-precedente')), findsNothing);
   });
 }

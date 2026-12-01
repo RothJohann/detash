@@ -226,6 +226,119 @@ class GraphEngine {
     return _advanceAuto(state);
   }
 
+  /// Revient à l'étape affichée précédente (2026-11-29).
+  ///
+  /// L'historique contient aussi les routers et les nœuds masqués par `when`,
+  /// traversés sans être montrés. Y revenir relançait l'aiguillage, qui ramenait
+  /// aussitôt à l'étape courante : « Retour étape » semblait sans effet
+  /// (SIG-20261129123655). On remonte donc jusqu'à une étape qui, une fois
+  /// résolue, n'est plus l'étape courante. Sans telle étape, l'état est rendu tel quel.
+  GraphState back(GraphState state) {
+    final courant = state.currentNodeId;
+    final history = List<String>.from(state.history);
+    while (history.isNotEmpty) {
+      final precedent = history.removeLast();
+      final type = (nodes[precedent]?['type'] ?? '').toString();
+      if (type.isEmpty || type == 'router' || type == 'end') {
+        continue;
+      }
+      final candidat = state.copy()
+        ..currentNodeId = precedent
+        ..history = List<String>.from(history)
+        ..isFinished = false
+        ..lastTransitionReason = 'ui_back';
+      final resolu = _advanceAuto(candidat);
+      if (resolu.currentNodeId != courant) {
+        return resolu;
+      }
+    }
+    return state.copy();
+  }
+
+  static const Set<String> _typesAffiches = <String>{
+    'question',
+    'action',
+    'collection',
+  };
+
+  /// Avancement réaliste, de 0 à 1 (audit S175, 2026-11-29). L'ancien calcul
+  /// divisait par tous les nœuds du graphe, toutes branches comprises : 11 %
+  /// après dix étapes. Ici : étapes montrées / (montrées + restantes au plus court).
+  double avancement(GraphState state) {
+    if (state.isFinished ||
+        (nodes[state.currentNodeId]?['type'] ?? '').toString() == 'end') {
+      return 1;
+    }
+    final faites = state.history
+        .where((id) =>
+            _typesAffiches.contains((nodes[id]?['type'] ?? '').toString()))
+        .length;
+    final restantes = _etapesRestantesAuPlusCourt(state.currentNodeId);
+    final total = faites + restantes;
+    return total == 0 ? 0 : (faites / total).clamp(0, 1).toDouble();
+  }
+
+  /// Nombre minimal d'étapes montrées, étape courante comprise, jusqu'à une fin.
+  int _etapesRestantesAuPlusCourt(String depart) {
+    final distances = <String, int>{depart: _poids(depart)};
+    final file = <String>[depart];
+    var meilleur = -1;
+    while (file.isNotEmpty) {
+      file.sort((a, b) => distances[a]!.compareTo(distances[b]!));
+      final id = file.removeAt(0);
+      final d = distances[id]!;
+      if ((nodes[id]?['type'] ?? '').toString() == 'end') {
+        meilleur = d;
+        break;
+      }
+      for (final suivant in _successeurs(id)) {
+        final nd = d + _poids(suivant);
+        if (!distances.containsKey(suivant) || nd < distances[suivant]!) {
+          distances[suivant] = nd;
+          file.add(suivant);
+        }
+      }
+    }
+    return meilleur < 0 ? 1 : meilleur;
+  }
+
+  int _poids(String id) =>
+      _typesAffiches.contains((nodes[id]?['type'] ?? '').toString()) ? 1 : 0;
+
+  Iterable<String> _successeurs(String id) sync* {
+    final node = nodes[id];
+    if (node == null) {
+      return;
+    }
+    final next = node['next'];
+    if (next is String && nodes.containsKey(next)) {
+      yield next;
+    } else if (next is Map) {
+      for (final cible in next.values) {
+        if (cible is String && nodes.containsKey(cible)) {
+          yield cible;
+        }
+      }
+    }
+    final parDefaut = node['default_next'];
+    if (parDefaut is String && nodes.containsKey(parDefaut)) {
+      yield parDefaut;
+    }
+    final routes = node['routes'];
+    if (routes is List) {
+      for (final route in routes) {
+        final cible = route is Map ? route['next'] : null;
+        if (cible is String && nodes.containsKey(cible)) {
+          yield cible;
+        }
+      }
+    }
+  }
+
+  /// Vrai si [back] mène ailleurs que l'étape courante.
+  bool canGoBack(GraphState state) =>
+      back(state).currentNodeId != state.currentNodeId;
+
   /// Traverse automatiquement les routers et les nœuds masqués par `when`.
   GraphState _advanceAuto(GraphState state) {
     var hops = 0;

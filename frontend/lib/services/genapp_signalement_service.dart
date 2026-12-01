@@ -60,9 +60,8 @@ class GenappTestPlanOption {
       planId: (json['planId'] ?? '').toString(),
       title: (json['title'] ?? json['planId'] ?? '').toString(),
       conformant: json['conformant'] == true,
-      caseCount: (json['caseCount'] is num)
-          ? (json['caseCount'] as num).toInt()
-          : 0,
+      caseCount:
+          (json['caseCount'] is num) ? (json['caseCount'] as num).toInt() : 0,
     );
   }
 }
@@ -163,6 +162,62 @@ class GenappSignalementResult {
   }
 }
 
+/// Un signalement déjà envoyé par cette GENAPP, tel qu'APPGEN le suit
+/// (liste comme dans APPGEN, 2026-11-29).
+class GenappSignalementExistant {
+  const GenappSignalementExistant({
+    required this.id,
+    required this.status,
+    required this.category,
+    required this.comment,
+    required this.createdAt,
+    required this.genappVersion,
+    required this.treatmentNote,
+  });
+
+  final String id;
+  final String status;
+  final String category;
+  final String comment;
+  final String createdAt;
+  final String genappVersion;
+  final String treatmentNote;
+
+  factory GenappSignalementExistant.fromJson(Map<String, dynamic> json) {
+    String champ(String cle) => (json[cle] ?? '').toString();
+    return GenappSignalementExistant(
+      id: champ('id'),
+      status: champ('status'),
+      category: champ('category'),
+      comment: champ('comment'),
+      createdAt: champ('createdAt'),
+      genappVersion: champ('genappVersion'),
+      treatmentNote: champ('treatmentNote'),
+    );
+  }
+}
+
+/// Libellé affiché d'un statut de signalement, jamais le code brut.
+String libelleStatutSignalement(String status) {
+  switch (status.trim()) {
+    case 'new':
+    case '':
+      return 'Nouveau';
+    case 'triaged':
+      return 'Trié';
+    case 'in_progress':
+      return 'En cours';
+    case 'fixed':
+      return 'Corrigé';
+    case 'documented':
+      return 'Documenté';
+    case 'rejected':
+      return 'Rejeté';
+    default:
+      return status;
+  }
+}
+
 class GenappSignalementService {
   GenappSignalementService(
       {required this.appgenBackendUrl, http.Client? client})
@@ -189,6 +244,34 @@ class GenappSignalementService {
     return GenappSignalementResult.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
     );
+  }
+
+  /// Les signalements de cette GENAPP, du plus récent au plus ancien.
+  Future<List<GenappSignalementExistant>> fetchSignalements(
+      String genappSlug) async {
+    final normalizedBase = appgenBackendUrl.replaceFirst(RegExp(r'/$'), '');
+    final uri = Uri.parse('$normalizedBase/appgen/signalements/tickets')
+        .replace(queryParameters: {
+      'targetScope': 'genapp',
+      'genappSlug': genappSlug,
+      'status': 'all',
+    });
+    final response =
+        await _client.get(uri).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 200) {
+      throw StateError(_extractErrorMessage(response));
+    }
+    final parsed = jsonDecode(response.body);
+    final items = (parsed is Map<String, dynamic>) ? parsed['items'] : null;
+    if (items is! List) {
+      return const <GenappSignalementExistant>[];
+    }
+    final liste = items
+        .whereType<Map<String, dynamic>>()
+        .map(GenappSignalementExistant.fromJson)
+        .toList();
+    liste.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return liste;
   }
 
   Future<List<GenappTestPlanOption>> fetchTestPlans() async {

@@ -6,6 +6,8 @@ build/
 backend/.venv/
 backend/releases/
 .appgen-automation-report.json
+# Cache local de wrangler (déploiement du site vitrine) : parti sur GitHub le 2026-11-25.
+.wrangler/
 
 # Secrets : clé de signature du Store et variables d'environnement.
 key.properties
